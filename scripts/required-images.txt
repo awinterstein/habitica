@@ -1,0 +1,6 @@
+# Images that are only referenced as sprite CSS class names (not as URLs), so
+# check-images.sh cannot detect them by scanning. One file name per line.
+# keysToKennel.vue
+key_to_both.png
+key_to_mounts.png
+key_to_pets.png

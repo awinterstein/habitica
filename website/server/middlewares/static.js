@@ -5,6 +5,7 @@ import path from 'path';
 const IS_PROD = nconf.get('IS_PROD');
 const ONE_YEAR = IS_PROD ? 31536000000 : 0;
 const ONE_WEEK = IS_PROD ? 604800000 : 0;
+const ONE_MONTH = IS_PROD ? 2592000000 : 0;
 const BASE_DIR = path.join(__dirname, '/../../..');
 
 // @TODO refactor so every file is hashed
@@ -29,6 +30,9 @@ export default function staticMiddleware (expressApp) {
   expressApp.use('/static/merch', express.static(`${BASE_DIR}/website/client/dist/static/merch`, { maxAge: ONE_WEEK }));
   expressApp.use('/static/presskit', express.static(`${BASE_DIR}/website/client/dist/static/presskit`, { maxAge: ONE_WEEK }));
   expressApp.use('/static/npc', express.static(`${BASE_DIR}/website/client/dist/static/npc`, { maxAge: ONE_WEEK }));
+
+  // Images served locally in the self-hosted version (names are not hashed, so only one month)
+  expressApp.use('/static/mobileApp', express.static(`${BASE_DIR}/website/client/dist/static/mobileApp`, { maxAge: ONE_MONTH }));
 
   /* The remaining files are not cached yet. */
   expressApp.use('/static', express.static(`${BASE_DIR}/website/client/dist/static`));
