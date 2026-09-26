@@ -17,7 +17,24 @@ COPY ["website/client/package.json", "website/client/package-lock.json", "./webs
 RUN cd website/client/ && npm pkg set scripts.postinstall="echo \"Skipping postinstall\"" && npm install
 
 # Make the source code available in the container
-COPY . /usr/src/habitica
+COPY --exclude=.git --exclude=Dockerfile . /usr/src/habitica
+
+# Overlay images that are missing upstream (habitica-images-missing/) onto habitica-images,
+# so that they are also picked up by the sprite build. Existing files are kept.
+RUN cp -rn /usr/src/habitica/habitica-images-missing/. /usr/src/habitica/habitica-images/
+
+# Copy assets into the public directory for being included in the release
+RUN mkdir -p /usr/src/habitica/website/client/public/static/mobileApp/images/
+RUN find /usr/src/habitica/habitica-images \( -iname "*.gif" -o -iname "*.png" \) -exec cp -t /usr/src/habitica/website/client/public/static/mobileApp/images/ {} \;
+
+# Fail the build if referenced images are missing (checked before the URL rewrite below)
+RUN sh /usr/src/habitica/scripts/check-images.sh /usr/src/habitica /usr/src/habitica/habitica-images
+
+# Replace media URLs to AWS with relative paths
+RUN grep "https://habitica-assets.s3.amazonaws.com/" /usr/src/habitica/ -lr | xargs sed -i 's#https://habitica-assets.s3.amazonaws.com/#/static/#g'
+
+# Replace mobile app sound paths with static audio paths
+RUN grep "/static/mobileApp/sounds/" /usr/src/habitica/ -lr | xargs sed -i 's#/static/mobileApp/sounds/#/static/audio/#g'
 
 # Create configuration file (some values are needed for the client build already)
 RUN echo '{\n\
@@ -102,6 +119,7 @@ RUN echo -e ":80 {\n\
 		path /static/icons/\n\
 		path /static/img/\n\
 		path /static/js/\n\
+		path /static/mobileApp/*\n\
 		path /static/merch/\n\
 		path /static/npc/\n\
 		path /static/presskit/\n\
@@ -109,6 +127,7 @@ RUN echo -e ":80 {\n\
 	}\n\
 \n\
 	root * /var/www\n\
+	header /static/mobileApp/* Cache-Control \"public, max-age=2592000\"\n\
 	reverse_proxy @backend {\$BACKEND_SERVER:server:3000}\n\
 	file_server\n\
 }" > /etc/caddy/Caddyfile
