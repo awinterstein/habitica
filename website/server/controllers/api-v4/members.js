@@ -1,4 +1,7 @@
-import worker from '../../libs/worker';
+// import worker from '../../libs/worker';
+import deleteUserData from '../../libs/deleteUserData';
+import { NotFound } from '../../libs/errors';
+import { model as User } from '../../models/user';
 import { authWithHeaders } from '../../middlewares/auth';
 import { ensurePermission } from '../../middlewares/ensureAccessRight';
 import { ensureAdminPanelEnabled } from '../../middlewares/ensureAdminPanelEnabled';
@@ -50,6 +53,14 @@ api.deleteMember = {
     req.checkQuery('deleteAmplitude').optional().isIn(['true', 'false']);
     const validationErrors = req.validationErrors();
     if (validationErrors) throw validationErrors;
+    // The upstream project hands this to a worker server, which is not available here.
+    // Amplitude data does not exist on self-hosted instances, so only the account is deleted.
+    if (req.query.deleteAccount === 'true') {
+      const member = await User.findById(req.params.memberId).exec();
+      if (!member) throw new NotFound(res.t('userWithIDNotFound', { userId: req.params.memberId }));
+      await deleteUserData(member);
+    }
+    /*
     await worker.sendJob('deleteUser', {
       identifier: req.params.memberId,
       data: {
@@ -58,6 +69,7 @@ api.deleteMember = {
         deleteAmplitude: req.query.deleteAmplitude === 'true',
       },
     });
+    */
     res.respond(200, {});
   },
 };

@@ -11,6 +11,7 @@ import {
 } from '../../libs/errors';
 import * as Tasks from '../../models/task';
 import * as passwordUtils from '../../libs/password';
+import deleteUserData from '../../libs/deleteUserData';
 import {
   userActivityWebhook,
 } from '../../libs/webhook';
@@ -261,7 +262,7 @@ api.deleteUser = {
   url: '/user',
   async handler (req, res) {
     const { user } = res.locals;
-    const { plan } = user.purchased;
+    // const { plan } = user.purchased;
 
     const { password } = req.body;
     if (!password) throw new BadRequest(res.t('missingPassword'));
@@ -284,6 +285,9 @@ api.deleteUser = {
       throw new NotAuthorized(res.t('cannotDeleteActiveAccount'));
     }
     */
+
+    // delete user (this is handled by the worker server in the upstream project)
+    await deleteUserData(user);
 
     if (feedback) {
       sendTxn({ email: TECH_ASSISTANCE_EMAIL }, 'admin-feedback', [
