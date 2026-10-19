@@ -26,3 +26,12 @@ jobs:
           registry_user: ${{ secrets.DOCKER_HUB_USER }}
           registry_token: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
           release_access_token: ${{ secrets.ACTIONS_ACCESS_TOKEN }}
+
+  # Only runs if the container build above succeeded
+  Rock:
+    needs: Build
+    uses: ./.github/workflows/rock.yml
+    permissions:
+      contents: read
+      issues: write # needed by rock.yml to open the failure-notification issue
+    secrets: inherit
