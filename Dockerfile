@@ -1,69 +1,21 @@
 # Container stage for building server and web component of Habitica
 FROM node:20 AS build
 
-ARG CI=true
-ARG NODE_ENV=production
-
-RUN git config --global url."https://".insteadOf git://
-
 WORKDIR /usr/src/habitica
 
-# Install main packages
+# Install dependencies first, so this layer is cached unless they change.
+# Build script shared with rockcraft.yaml: scripts/container-build.sh
+# change the build there, not here.
 COPY ["package.json", "package-lock.json", "./"]
-RUN npm pkg set scripts.postinstall="echo \"Skipping postinstall\"" && npm install
-
-# Install client packages
 COPY ["website/client/package.json", "website/client/package-lock.json", "./website/client/"]
-RUN cd website/client/ && npm pkg set scripts.postinstall="echo \"Skipping postinstall\"" && npm install
+COPY scripts/container-build.sh scripts/container-build.sh
+RUN bash scripts/container-build.sh deps
 
 # Make the source code available in the container
 COPY --exclude=.git --exclude=Dockerfile . /usr/src/habitica
 
-# Copy assets into the public directory for being included in the release
-RUN mkdir -p /usr/src/habitica/website/client/public/static/mobileApp/images/
-RUN find /usr/src/habitica/habitica-images \( -iname "*.gif" -o -iname "*.png" \) -exec cp -t /usr/src/habitica/website/client/public/static/mobileApp/images/ {} \;
-
-# Replace media URLs to AWS with relative paths
-RUN grep "https://habitica-assets.s3.amazonaws.com/" /usr/src/habitica/ -lr | xargs sed -i 's#https://habitica-assets.s3.amazonaws.com/#/static/#g'
-
-# Replace mobile app sound paths with static audio paths
-RUN grep "/static/mobileApp/sounds/" /usr/src/habitica/ -lr | xargs sed -i 's#/static/mobileApp/sounds/#/static/audio/#g'
-
-# Create configuration file (some values are needed for the client build already)
-RUN echo '{\n\
-    "BASE_URL": "http://localhost:3000",\n\
-    "CRON_SAFE_MODE": "false",\n\
-    "CRON_SEMI_SAFE_MODE": "false",\n\
-    "DISABLE_REQUEST_LOGGING": "true",\n\
-    "EMAIL_SERVER_AUTH_PASSWORD": "",\n\
-    "EMAIL_SERVER_AUTH_USER": "",\n\
-    "EMAIL_SERVER_URL": null,\n\
-    "ENABLE_CONSOLE_LOGS_IN_PROD": "true",\n\
-    "ENABLE_CONSOLE_LOGS_IN_TEST": "false",\n\
-    "FLAG_REPORT_EMAIL": "",\n\
-    "IGNORE_REDIRECT": "true",\n\
-    "INVITE_ONLY": "false",\n\
-    "MAINTENANCE_MODE": "false",\n\
-    "MONGODB_POOL_SIZE": "10",\n\
-    "NODE_ENV": "production",\n\
-    "PATH": "bin:node_modules/.bin:/usr/local/bin:/usr/bin:/bin",\n\
-    "PORT": 3000,\n\
-    "PUSH_CONFIGS_APN_ENABLED": "false",\n\
-    "SESSION_SECRET": "YOUR SECRET HERE",\n\
-    "SESSION_SECRET_IV": "12345678912345678912345678912345",\n\
-    "SESSION_SECRET_KEY": "1234567891234567891234567891234567891234567891234567891234567891",\n\
-    "TRUSTED_DOMAINS": "",\n\
-    "WEB_CONCURRENCY": 1,\n\
-    "ENABLE_STACKDRIVER_TRACING": "false",\n\
-    "BLOCKED_IPS": "",\n\
-    "LOG_AMPLITUDE_EVENTS": "false",\n\
-    "RATE_LIMITER_ENABLED": "false",\n\
-    "CONTENT_SWITCHOVER_TIME_OFFSET": 8\n\
-}' > /usr/src/habitica/config.json
-
-# Build the server and web components
-RUN ./node_modules/.bin/gulp build:prod
-RUN npm run client:build
+# Assets, configuration, and compilation of server and client
+RUN bash scripts/container-build.sh build
 
 
 
