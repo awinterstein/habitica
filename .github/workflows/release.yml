@@ -78,3 +78,32 @@ jobs:
           registry_user: ${{ secrets.DOCKER_HUB_USER }}
           registry_token: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
           release_access_token: ${{ secrets.ACTIONS_ACCESS_TOKEN }}
+
+  BuildAndPushChiseledRock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: [BranchAndRebase, CheckContainerExistence]
+    steps:
+      - name: Checkout release branch
+        uses: actions/checkout@v4
+        with:
+          ref: "releases/v${{ needs.BranchAndRebase.outputs.version }}"
+          fetch-depth: 1
+          submodules: true # the build needs the habitica-images assets
+      - name: Check if chiseled image exists already
+        id: chiseled_exists
+        run: |
+          if wget -q -O - "https://hub.docker.com/v2/namespaces/${{ secrets.DOCKER_HUB_USER }}/repositories/habitica-app/tags?page_size=10" | grep -o '"name": *"[^"]*' | grep -q ${{ needs.BranchAndRebase.outputs.version }}-chiseled; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+      - name: Build, smoke-test and publish the chiseled rock
+        if: steps.chiseled_exists.outputs.exists != 'true'
+        uses: ./.github/actions/build-rock
+        with:
+          image_tags: |
+            latest-chiseled
+            ${{ needs.BranchAndRebase.outputs.version }}-chiseled
+          registry_user: ${{ secrets.DOCKER_HUB_USER }}
+          registry_token: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
