@@ -8,6 +8,7 @@ import common from '../../common';
 import { preenUserHistory } from './preening';
 import { revealMysteryItems } from './payments/subscriptions';
 import { model as UserHistory } from '../models/userHistory';
+import completedTodosCutoff from './completedTodosRetention';
 
 const CRON_SAFE_MODE = nconf.get('CRON_SAFE_MODE') === 'true';
 const CRON_SEMI_SAFE_MODE = nconf.get('CRON_SEMI_SAFE_MODE') === 'true';
@@ -446,7 +447,7 @@ export async function cronWrapper (req, res) {
       type: 'todo',
       completed: true,
       dateCompleted: {
-        $lt: moment(now).subtract(user.isSubscribed() ? 90 : 30, 'days').toDate(),
+        $lt: completedTodosCutoff(user, now), // was: moment(now).subtract(user.isSubscribed() ? 90 : 30, 'days').toDate()
       },
       'challenge.id': { $exists: false },
       'group.id': { $exists: false },

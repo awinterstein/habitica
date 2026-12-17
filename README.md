@@ -67,6 +67,7 @@ services:
       - EMAIL_SERVER_AUTH_USER=mail_user
       - EMAIL_SERVER_AUTH_PASSWORD=mail_password
       - ADMIN_EMAIL=mail@example.com # the sender address to send out emails
+      # - COMPLETED_TODOS_RETENTION_DAYS=never # days after which completed to-dos are deleted (default: 30, or 90 for subscribers); `0` or `never` keeps them forever
     ports:
       - "3000:3000"
     networks:
