@@ -80,7 +80,7 @@ runs:
           rockcraft.skopeo copy --insecure-policy \
             --dest-creds "$REGISTRY_USER:$REGISTRY_TOKEN" \
             "oci-archive:${ROCK_FILE}" \
-            "docker://docker.io/${REGISTRY_USER}/habitica-app:${tag}"
+            "docker://docker.io/${REGISTRY_USER}/habitica-server:${tag}"
         done <<< "$IMAGE_TAGS"
 
     - name: Show container logs on failure
