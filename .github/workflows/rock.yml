@@ -1,0 +1,57 @@
+name: Rock (chiseled image)
+
+# Builds the chiseled rock (rockcraft.yaml), smoke-tests it and publishes it
+# to Docker Hub, mirroring the 'develop' tag of the regular Docker images
+# (see build.yml, which calls this workflow only after the normal container
+# build succeeded)
+on:
+  workflow_call: # called by build.yml after a successful container build
+  workflow_dispatch: # allow manual runs at any time
+
+permissions:
+  contents: read
+  issues: write # needed to open the failure-notification issue (last step)
+
+concurrency:
+  group: rock-${{ github.ref }}
+  cancel-in-progress: true # rock builds are long; supersede stale runs
+
+jobs:
+  build-test-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          submodules: true # the build needs the habitica-images assets
+
+      - name: Build, smoke-test and publish the chiseled rock
+        uses: ./.github/actions/build-rock
+        with:
+          image_tags: develop-chiseled
+          registry_user: ${{ secrets.DOCKER_HUB_USER }}
+          registry_token: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      # Open an issue in case of failure
+      # I can volunteer to maintain the rock;
+      # if any issues arise with automated build, I'll take a look
+      - name: Raise failure-notification issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          title="Rock build failed on ${{ github.ref_name }} (${{ github.sha }})"
+          body="The rock build/smoke test failed for commit ${{ github.sha }}.
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          cc @Soundarya03"
+
+          existing=$(gh issue list --search "\"${title}\" in:title state:open" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
