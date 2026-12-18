@@ -1,0 +1,90 @@
+name: habitica-app
+summary: Habitica app
+description: Chiseled rock for the Habitica app, composed of server, frontend and cron jobs
+version: "1.0"
+
+base: bare
+build-base: ubuntu@24.04
+
+platforms:
+  amd64:
+
+services:
+  habitica:
+    override: replace
+    command: node website/transpiled-babel/index.js
+    startup: enabled
+    working-dir: /var/lib/habitica
+    environment:
+      NODE_ENV: production
+  cron:
+    override: replace
+    command: cron -f
+    startup: enabled
+
+
+parts:
+
+  habitica:
+    plugin: nil
+    source: .
+    build-packages:
+      - git
+      - build-essential
+      - python3
+      - libkrb5-dev
+      - nodejs
+      - npm
+    stage-packages:
+      - nodejs_bins
+    override-build: |
+      # Build recipe shared with Dockerfile: scripts/container-build.sh
+      # change the build there, not here
+      bash scripts/container-build.sh deps
+      bash scripts/container-build.sh build
+
+      # Install into final location...
+      mkdir -p $CRAFT_PART_INSTALL/var/lib/habitica/website
+
+      # ...compiled output...
+      cp -r node_modules $CRAFT_PART_INSTALL/var/lib/habitica/
+      cp -r website $CRAFT_PART_INSTALL/var/lib/habitica
+
+      cp -r content_cache $CRAFT_PART_INSTALL/var/lib/habitica
+      cp -r i18n_cache $CRAFT_PART_INSTALL/var/lib/habitica
+
+      # ...and runtime config.
+      cp config.json \
+        package.json \
+        $CRAFT_PART_INSTALL/var/lib/habitica/
+
+  cron:
+      plugin: nil
+      source: .
+      stage-packages:
+        - cron_daemon
+        - cron_config
+      override-build: |
+        # cron writes /run/crond.reboot at startup and refuses to run without
+        # it; keep the Debian layout of /var/run as a symlink to /run
+        mkdir -p $CRAFT_PART_INSTALL/run
+        ln -sfn /run $CRAFT_PART_INSTALL/var/run
+
+        # The job command sources /etc/environment and appends to /var/log/cron.log, so both must exist
+        touch $CRAFT_PART_INSTALL/etc/environment
+        mkdir -p $CRAFT_PART_INSTALL/var/log
+
+        # Install the job as root's crontab.
+        # Placing file in /etc/cron.d won't work: files there require user field, which this doesn't have.
+        mkdir -p $CRAFT_PART_INSTALL/var/spool/cron/crontabs
+        cp scripts/team-cron/habiticateamcron $CRAFT_PART_INSTALL/var/spool/cron/crontabs/root
+
+        # The crontab hardcodes /usr/local/bin/node (the node:20 image layout);
+        # the nodejs_bins slice provides /usr/bin/node instead
+        sed -i 's#/usr/local/bin/node#/usr/bin/node#' $CRAFT_PART_INSTALL/var/spool/cron/crontabs/root
+        chmod 0600 $CRAFT_PART_INSTALL/var/spool/cron/crontabs/root
+
+        # Scripts executed by the crontab
+        mkdir -p $CRAFT_PART_INSTALL/var/lib/habitica/scripts
+        cp scripts/team-cron.js $CRAFT_PART_INSTALL/var/lib/habitica/scripts/
+        cp scripts/team-cron/run-team-cron.js $CRAFT_PART_INSTALL/var/lib/habitica/
