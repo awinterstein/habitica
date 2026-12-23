@@ -6,7 +6,7 @@ The scope of this fork is to make self-hosting of Habitica easy and to enable th
 
 ![Screenshot of the Habitica Web Client](website/client/public/static/presskit/Samples/Website/Market.png)
 
-For each release in the Habitica upstream repository, the self-hosting adaptions are automatically applied by rebasing the `self-host` branch onto the last release commit. The Docker images for server and client are built then and pushed to Docker Hub as [awinterstein/habitica-server](https://hub.docker.com/r/awinterstein/habitica-server) and [awinterstein/habitica-client](https://hub.docker.com/r/awinterstein/habitica-client).
+For each release in the Habitica upstream repository, the self-hosting adaptions are automatically applied by rebasing the `self-host` branch onto the last release commit. The Docker images for server and client are built then and pushed to Docker Hub as [awinterstein/habitica-server](https://hub.docker.com/r/awinterstein/habitica-server) and [awinterstein/habitica-client](https://hub.docker.com/r/awinterstein/habitica-client). A chiseled rock (a lighter, more secure OCI-compliant image) is also built and published for the server as [awinterstein/habitica-server:latest-chiseled](https://hub.docker.com/r/awinterstein/habitica-server/tags?page=1&name=chiseled).
 
 ## Improvements for Self-Hosting
 
